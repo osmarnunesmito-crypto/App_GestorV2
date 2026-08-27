@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>App Gestor - Novo Conforto</title>
+<script src="https://unpkg.com/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script src="https://unpkg.com/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Arial, sans-serif; }
+  body { background: #f2f4f5; color: #222; }
+  header { background: #0b5345; color: #fff; padding: 16px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 10; }
+  header h1 { font-size: 18px; }
+  #btnMenu { font-size: 24px; background: none; border: none; color: #fff; cursor: pointer; }
+  #menuLateral { position: fixed; top: 0; left: -260px; width: 260px; height: 100%; background: #fff; box-shadow: 2px 0 10px rgba(0,0,0,0.2); transition: left 0.3s ease; z-index: 20; padding-top: 60px; overflow-y: auto; }
+  #menuLateral.aberto { left: 0; }
+  #menuLateral ul { list-style: none; }
+  #menuLateral li { padding: 16px 20px; border-bottom: 1px solid #eee; cursor: pointer; display: flex; align-items: center; gap: 10px; }
+  #menuLateral li:hover { background: #e8f5f0; }
+  #overlay { display: none; position: fixed; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.4); z-index: 15; }
+  #overlay.ativo { display: block; }
+  .tela { display: none; padding: 16px; padding-bottom: 40px; max-width: 900px; margin: 0 auto; }
+  .tela.ativa { display: block; }
+
+  .grid-kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .kpi { background: #fff; border-radius: 10px; padding: 16px; text-align: center; box-shadow: 0 1px 4px rgba(0,0,0,0.08); border-left: 4px solid #0b5345; }
+  .kpi .valor { font-size: 22px; font-weight: bold; color: #0b5345; }
+  .kpi .label { font-size: 12px; color: #666; margin-top: 4px; }
+  .kpi.alerta { border-left-color: #e67e22; }
+  .kpi.alerta .valor { color: #e67e22; }
+  .kpi.receber { border-left-color: #c0392b; }
+  .kpi.receber .valor { color: #c0392b; }
+  .kpi.recebido { border-left-color: #27ae60; }
+  .kpi.recebido .valor { color: #27ae60; }
+
+  .card { background: #fff; border-radius: 10px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 8px; }
+  .card-info { flex: 1; min-width: 180px; }
+  .card-info h3 { color: #0b5345; font-size: 15px; margin-bottom: 4px; }
+  .card-info p { font-size: 13px; color: #555; margin: 2px 0; }
+  .card-badges { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+  .card-acoes { display: flex; flex-direction: column; gap: 6px; }
+  .status { display: inline-block; font-size: 11px; padding: 3px 8px; border-radius: 12px; color: #fff; margin-top: 4px; height: fit-content; white-space: nowrap; }
+  .status.pendente { background: #e67e22; }
+  .status.execucao { background: #2980b9; }
+  .status.concluida { background: #27ae60; }
+  .status.pago { background: #27ae60; }
+  .status.pendentePag { background: #c0392b; }
+  .badge-vencido { background:#c0392b; color:#fff; font-size:11px; font-weight:700; padding:3px 8px; border-radius:20px; animation:pulsar 1.2s infinite; display:inline-block; margin-top:4px; }
+  @keyframes pulsar { 0%{opacity:1;} 50%{opacity:0.5;} 100%{opacity:1;} }
+
+  button.primary { background: #0b5345; color: #fff; border: none; padding: 10px 16px; border-radius: 8px; font-size: 14px; cursor: pointer; }
+  button.secondary { background: #fff; color: #0b5345; border: 1px solid #0b5345; padding: 8px 12px; border-radius: 8px; font-size: 13px; cursor: pointer; }
+  button.excluir { background: #fff; color: #c0392b; border: 1px solid #c0392b; padding: 8px 12px; border-radius: 8px; font-size: 13px; cursor: pointer; }
+  button.whats { background: #25D366; color: #fff; border: none; padding: 8px 12px; border-radius: 8px; font-size: 13px; cursor: pointer; }
+  input, select { width: 100%; padding: 10px; margin: 6px 0; border: 1px solid #ccc; border-radius: 6px; font-size: 14px; }
+  label { font-size: 13px; font-weight: 600; color: #333; }
+  h2.tituloSecao { color: #0b5345; margin-bottom: 12px; font-size: 17px; }
+  .filtros { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+  .filtros select, .filtros input { flex: 1; min-width: 120px; margin: 0; }
+  .export-btns { display: flex; gap: 8px; margin-top: 10px; }
+  .export-btns button { flex: 1; padding: 10px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; color: #fff; }
+  .btn-pdf { background: #c0392b; }
+  .btn-csv { background: #27ae60; }
+  .top-tec { background:#fff; border-radius:10px; padding:14px; margin-bottom:10px; box-shadow:0 1px 4px rgba(0,0,0,0.08); }
+  .top-tec .barra { background:#e0e0e0; border-radius:6px; height:10px; margin-top:6px; overflow:hidden; }
+  .top-tec .barra-fill { background:#0b5345; height:100%; }
+  .dica { font-size:12px; color:#888; margin-top:-4px; margin-bottom:8px; }
+</style>
+</head>
+<body>
+
+<header>
+  <button id="btnMenu">☰</button>
+  <h1 id="tituloTela">Dashboard</h1>
+  <span>👤 Gestor</span>
+</header>
+
+<div id="overlay" onclick="fecharMenu()"></div>
+<div id="menuLateral">
+  <ul>
+    <li onclick="irPara('telaDashboard')">📊 Dashboard</li>
+    <li onclick="irPara('telaOSGestor')">📋 Ordens de Serviço</li>
+    <li onclick="irPara('telaClientesGestor')">👥 Clientes</li>
+    <li onclick="irPara('telaTecnicos')">🧑‍🔧 Técnicos</li>
+    <li onclick="irPara('telaAnaliseTecnico')">🔎 Análise por Técnico</li>
+    <li onclick="irPara('telaAgendaGestor')">📅 Agenda Geral</li>
+    <li onclick="irPara('telaRelatorio')">📈 Relatórios</li>
+    <li onclick="alert('Logout (demo)')">🚪 Sair</li>
+  </ul>
+</div>
+
+<!-- ===== DASHBOARD ===== -->
+<div class="tela ativa" id="telaDashboard">
+  <div class="filtros">
+    <select id="dashMes" onchange="renderizarDashboard()">
+      <option value="">Todos os meses</option>
+      <option value="01">Jan</option><option value="02">Fev</option><option value="03">Mar</option>
+      <option value="04">Abr</option><option value="05">Mai</option><option value="06">Jun</option>
+      <option value="07">Jul</option><option value="08">Ago</option><option value="09">Set</option>
+      <option value="10">Out</option><option value="11">Nov</option><option value="12">Dez</option>
+    </select>
+    <select id="dashAno" onchange="renderizarDashboard()"></select>
+  </div>
+  <div class="grid-kpi" id="gridKpi"></div>
+
+  <h2 class="tituloSecao">Faturamento acumulado por Técnico</h2>
+  <div id="listaFaturamentoTecnico"></div>
+
+  <h2 class="tituloSecao">Últimas OS registradas</h2>
+  <div id="listaUltimasOS"></div>
+</div>
+
+<!-- ===== OS - VISÃO GESTOR ===== -->
+<div class="tela" id="telaOSGestor">
+  <button class="primary" style="margin-bottom:12px" onclick="abrirFormOS()">➕ Nova Ordem de Serviço</button>
+
+  <div id="formOSGestor" style="display:none" class="card">
+    <div style="width:100%">
+      <input type="hidden" id="osEditIndex">
+      <label>Cliente</label>
+      <select id="osCliente" onchange="preencherEnderecoOS()"></select>
+      <label>Endereço</label>
+      <input type="text" id="osEndereco" placeholder="Preenchido automaticamente ou digite manualmente">
+      <label>Serviço</label>
+      <input type="text" id="osServico" placeholder="Ex: Manutenção Preventiva">
+      <label>Valor (R$)</label>
+      <input type="number" step="0.01" id="osValor" placeholder="Ex: 150.00">
+      <label>Data do serviço</label>
+      <input type="date" id="osData">
+      <label>Hora</label>
+      <input type="time" id="osHora">
+      <label>Técnico responsável</label>
+      <select id="osTecnico"></select>
+      <label>Status da OS</label>
+      <select id="osStatus">
+        <option value="pendente">Pendente</option>
+        <option value="execucao">Em Execução</option>
+        <option value="concluida">Concluída</option>
+      </select>
+      <label>Data em que o cliente pagou (opcional)</label>
+      <input type="date" id="osDataPagamento">
+      <p class="dica">Deixe em branco = Pendente (vermelho). Preencha a data = Pago (verde), automaticamente.</p>
+      <label>Forma de Pagamento</label>
+      <select id="osFormaPagamento">
+        <option value="">-- Selecione --</option>
+        <option value="pix">Pix</option>
+        <option value="dinheiro">Dinheiro</option>
+        <option value="boleto">Boleto</option>
+        <option value="transferencia">Transferência Bancária</option>
+        <option value="cartao">Cartão</option>
+      </select>
+      <div style="display:flex; gap:8px; margin-top:8px">
+        <button class="primary" onclick="salvarOSGestor()">Salvar</button>
+        <button class="secondary" onclick="fecharFormOS()">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="filtros">
+    <select id="filtroStatus" onchange="renderizarOSGestor()">
+      <option value="">Todos os status</option>
+      <option value="pendente">Pendente</option>
+      <option value="execucao">Em Execução</option>
+      <option value="concluida">Concluída</option>
+    </select>
+    <select id="filtroPagamento" onchange="renderizarOSGestor()">
+      <option value="">Todos os pagamentos</option>
+      <option value="pago">Pago</option>
+      <option value="pendente">Pendente</option>
+    </select>
+    <input type="text" id="filtroCliente" placeholder="Buscar por cliente..." onkeyup="renderizarOSGestor()">
+  </div>
+  <div id="listaOSGestor"></div>
+</div>
+
+<!-- ===== CLIENTES - CRUD ===== -->
+<div class="tela" id="telaClientesGestor">
+  <button class="primary" style="margin-bottom:12px" onclick="abrirFormCliente()">➕ Novo Cliente</button>
+  <div id="formClienteGestor" style="display:none" class="card">
+    <div style="width:100%">
+      <input type="hidden" id="clienteEditIndex">
+      <label>Nome</label>
+      <input type="text" id="gNomeCliente">
+      <label>Telefone</label>
+      <input type="text" id="gTelCliente" placeholder="Ex: 92991234567">
+      <label>Endereço</label>
+      <input type="text" id="gEndCliente">
+      <label>Técnico responsável</label>
+      <select id="gTecnicoCliente"></select>
+      <label>Data do serviço realizado</label>
+      <input type="date" id="gDataRealizado">
+      <label>Este serviço requer manutenção periódica?</label>
+      <select id="gRecorrente" onchange="alternarBlocoRecorrencia()">
+        <option value="nao">Não (contrato/serviço único)</option>
+        <option value="sim">Sim (limpeza/higienização recorrente)</option>
+      </select>
+      <div id="blocoRecorrenciaGestor" style="display:none">
+        <label>Data do próximo serviço</label>
+        <input type="date" id="gDataProximo">
+      </div>
+      <div style="display:flex; gap:8px; margin-top:8px">
+        <button class="primary" onclick="salvarClienteGestor()">Salvar</button>
+        <button class="secondary" onclick="fecharFormCliente()">Cancelar</button>
+      </div>
+    </div>
+  </div>
+  <div id="listaClientesGestor"></div>
+</div>
+
+<!-- ===== TÉCNICOS ===== -->
+<div class="tela" id="telaTecnicos">
+  <button class="primary" style="margin-bottom:12px" onclick="abrirFormTecnico()">➕ Novo Técnico</button>
+  <div id="formTecnico" style="display:none" class="card">
+    <div style="width:100%">
+      <input type="hidden" id="tecnicoEditIndex">
+      <label>Nome</label>
+      <input type="text" id="gNomeTecnico">
+      <label>WhatsApp (com DDD, só números)</label>
+      <input type="text" id="gTelTecnico" placeholder="Ex: 92988881111">
+      <div style="display:flex; gap:8px; margin-top:8px">
+        <button class="primary" onclick="salvarTecnico()">Salvar</button>
+        <button class="secondary" onclick="document.getElementById('formTecnico').style.display='none'">Cancelar</button>
+      </div>
+    </div>
+  </div>
+  <div id="listaTecnicos"></div>
+</div>
+
+<!-- ===== ANÁLISE POR TÉCNICO ===== -->
+<div class="tela" id="telaAnaliseTecnico">
+  <div class="filtros">
+    <select id="filtroTecnicoAnalise" onchange="renderizarAnaliseTecnico()"></select>
+    <select id="filtroPagamentoAnalise" onchange="renderizarAnaliseTecnico()">
+      <option value="">Todos os pagamentos</option>
+      <option value="pago">Pago</option>
+      <option value="pendente">Pendente</option>
+    </select>
+  </div>
+  <div class="grid-kpi" id="gridKpiTecnico"></div>
+  <div id="listaOSTecnicoAnalise"></div>
+</div>
+
+<!-- ===== AGENDA GERAL ===== -->
+<div class="tela" id="telaAgendaGestor">
+  <div id="listaAgendaGeral"></div>
+</div>
+
+<!-- ===== RELATÓRIOS ===== -->
+<div class="tela" id="telaRelatorio">
+  <div class="filtros">
+    <select id="relatTecnico" onchange="renderizarRelatorio()"></select>
+    <select id="relatMes" onchange="renderizarRelatorio()">
+      <option value="">Todos os meses</option>
+      <option value="01">Jan</option><option value="02">Fev</option><option value="03">Mar</option>
+      <option value="04">Abr</option><option value="05">Mai</option><option value="06">Jun</option>
+      <option value="07">Jul</option><option value="08">Ago</option><option value="09">Set</option>
+      <option value="10">Out</option><option value="11">Nov</option><option value="12">Dez</option>
+    </select>
+    <select id="relatAno" onchange="renderizarRelatorio()"></select>
+    <select id="relatPagamento" onchange="renderizarRelatorio()">
+      <option value="">Todos os pagamentos</option>
+      <option value="pago">Pago</option>
+      <option value="pendente">Pendente</option>
+    </select>
+    <select id="relatFormaPagamento" onchange="renderizarRelatorio()">
+      <option value="">Todas as formas</option>
+      <option value="pix">Pix</option>
+      <option value="dinheiro">Dinheiro</option>
+      <option value="boleto">Boleto</option>
+      <option value="transferencia">Transferência Bancária</option>
+      <option value="cartao">Cartão</option>
+    </select>
+  </div>
+  <div class="card"><div class="card-info"><h3>Faturamento Total (Pago)</h3><p id="totalFaturado">R$ 0,00</p></div></div>
+  <div class="card"><div class="card-info"><h3>Total de OS no filtro</h3><p id="totalOSGeral">0</p></div></div>
+  <div class="card"><div class="card-info"><h3>Total de Clientes Ativos</h3><p id="totalClientesGeral">0</p></div></div>
+  <div class="export-btns">
+    <button class="btn-pdf" onclick="exportarRelatorioPDF()">📄 Exportar PDF</button>
+    <button class="btn-csv" onclick="exportarRelatorioCSV()">📊 Exportar Excel (CSV)</button>
+  </div>
+  <div id="listaRelatorioDetalhe" style="margin-top:14px;"></div>
+</div>
+
+<script>
+  const menu = document.getElementById('menuLateral');
+  const overlay = document.getElementById('overlay');
+  document.getElementById('btnMenu').onclick = () => { menu.classList.add('aberto'); overlay.classList.add('ativo'); };
+  function fecharMenu() { menu.classList.remove('aberto'); overlay.classList.remove('ativo'); }
+
+  const statusTexto = { pendente:'Pendente', execucao:'Em Execução', concluida:'Concluída' };
+  const formaPagamentoTexto = { pix:'Pix', dinheiro:'Dinheiro', boleto:'Boleto', transferencia:'Transferência Bancária', cartao:'Cartão' };
+
+  function irPara(idTela) {
+    document.querySelectorAll('.tela').forEach(t => t.classList.remove('ativa'));
+    document.getElementById(idTela).classList.add('ativa');
+    fecharMenu();
+    const titulos = { telaDashboard:'Dashboard', telaOSGestor:'Ordens de Serviço', telaClientesGestor:'Clientes', telaTecnicos:'Técnicos', telaAnaliseTecnico:'Análise por Técnico', telaAgendaGestor:'Agenda Geral', telaRelatorio:'Relatórios' };
+    document.getElementById('tituloTela').innerText = titulos[idTela] || 'App Gestor';
+
+    if (idTela === 'telaDashboard') renderizarDashboard();
+    if (idTela === 'telaOSGestor') renderizarOSGestor();
+    if (idTela === 'telaClientesGestor') renderizarClientesGestor();
+    if (idTela === 'telaTecnicos') renderizarTecnicos();
+    if (idTela === 'telaAnaliseTecnico') renderizarAnaliseTecnico();
+    if (idTela === 'telaAgendaGestor') renderizarAgendaGeral();
+    if (idTela === 'telaRelatorio') renderizarRelatorio();
+  }
+
+  /* ===================== UTILITÁRIOS ===================== */
+  function formatarMoeda(v) { return (v || 0).toLocaleString('pt-BR', { style:'currency', currency:'BRL' }); }
+  function formatarData(iso) {
+    if (!iso) return '-';
+    const [a,m,d] = iso.split('-');
+    return `${d}/${m}/${a}`;
+  }
+  function dataHoraTS(data, hora) {
+    if (!data) return Infinity;
+    return new Date(`${data}T${hora || '00:00'}`).getTime();
+  }
+  function ordenarPorProximidadeComIndice(lista) {
+    return lista.slice().sort((a,b) => dataHoraTS(a.dataInicio, a.hora) - dataHoraTS(b.dataInicio, b.hora));
+  }
+  function preencherAnos(selectId) {
+    const sel = document.getElementById(selectId);
+    const anoAtual = new Date().getFullYear();
+    let html = '<option value="">Todos os anos</option>';
+    for (let a = anoAtual - 2; a <= anoAtual + 1; a++) html += `<option value="${a}">${a}</option>`;
+    sel.innerHTML = html;
+    sel.value = anoAtual;
+  }
+  function preencherSelectTecnicos(selectId, incluirTodos=false) {
+    const sel = document.getElementById(selectId);
+    const tecnicos = carregarTecnicos();
+    sel.innerHTML = (incluirTodos ? '<option value="">Todos os técnicos</option>' : '<option value="">-- Selecione --</option>') +
+      tecnicos.map(t => `<option value="${t.nome}">${t.nome}</option>`).join('');
+  }
+  function estaPago(o) { return !!o.dataPagamento; }
+  function badgePagamento(o) {
+    const pago = estaPago(o);
+    return `<span class="status ${pago ? 'pago' : 'pendentePag'}">${pago ? '💰 Pago' : '⏳ Pendente'}</span>`;
+  }
+  function linhaPagamentoInfo(o) {
+    const pago = estaPago(o);
+    return `<p>💳 Pagamento: <b>${pago ? 'Pago em ' + formatarData(o.dataPagamento) : 'Pendente'}</b>${o.formaPagamento ? ' via ' + (formaPagamentoTexto[o.formaPagamento] || o.formaPagamento) : ''}</p>`;
+  }
+
+  /* ===================== ARMAZENAMENTO ===================== */
+  function carregarOS() { return JSON.parse(localStorage.getItem('ordens_demo')) || []; }
+  function salvarOSGlobal(lista) { localStorage.setItem('ordens_demo', JSON.stringify(lista)); }
+  function carregarClientes() { return JSON.parse(localStorage.getItem('clientes_demo')) || []; }
+  function salvarClientesGlobal(lista) { localStorage.setItem('clientes_demo', JSON.stringify(lista)); }
+  function carregarTecnicos() {
+    const d = localStorage.getItem('tecnicos_demo');
+    if (!d) {
+      const inicial = [{ nome:'João da Silva', tel:'92988881111' }, { nome:'Carlos Souza', tel:'92988882222' }];
+      localStorage.setItem('tecnicos_demo', JSON.stringify(inicial));
+      return inicial;
+    }
+    return JSON.parse(d);
+  }
+  function salvarTecnicosGlobal(lista) { localStorage.setItem('tecnicos_demo', JSON.stringify(lista)); }
+
+  /* ===== SINCRONIZAÇÃO EM TEMPO REAL COM O APP TÉCNICO =====
+     Requer que os dois HTML sejam servidos pela MESMA origem (ex: http://localhost:8000/...).
+     Abrindo como arquivo local (file:///), cada .html é uma origem separada e o
+     localStorage NÃO é compartilhado. */
+  window.addEventListener('storage', function(e) {
+    if (['ordens_demo','clientes_demo','tecnicos_demo'].includes(e.key)) {
+      const telaAtivaEl = document.querySelector('.tela.ativa');
+      if (telaAtivaEl) irPara(telaAtivaEl.id);
+    }
+  });
+  setInterval(() => {
+    const telaAtivaEl = document.querySelector('.tela.ativa');
+    if (telaAtivaEl && telaAtivaEl.id === 'telaDashboard') renderizarDashboard();
+  }, 8000);
+
+  /* ===================== DASHBOARD ===================== */
+  function filtrarPorMesAno(lista, mes, ano) {
+    return lista.filter(o => {
+      if (!o.dataInicio) return false;
+      const [a, m] = o.dataInicio.split('-');
+      if (mes && m !== mes) return false;
+      if (ano && a !== String(ano)) return false;
+      return true;
+    });
+  }
+
+  function renderizarDashboard() {
+    if (!document.getElementById('dashAno').innerHTML) preencherAnos('dashAno');
+    const mes = document.getElementById('dashMes').value;
+    const ano = document.getElementById('dashAno').value;
+
+    const todasOS = carregarOS();
+    const os = filtrarPorMesAno(todasOS, mes, ano);
+    const clientes = carregarClientes();
+    const pendentes = os.filter(o => o.status === 'pendente').length;
+    const emExecucao = os.filter(o => o.status === 'execucao').length;
+    const concluidas = os.filter(o => o.status === 'concluida');
+    const pagos = os.filter(o => estaPago(o));
+    const aReceber = os.filter(o => !estaPago(o));
+    const valorRecebido = pagos.reduce((s,o) => s + (o.valor||0), 0);
+    const valorAReceber = aReceber.reduce((s,o) => s + (o.valor||0), 0);
+
+    document.getElementById('gridKpi').innerHTML = `
+      <div class="kpi"><div class="valor">${os.length}</div><div class="label">Total de OS</div></div>
+      <div class="kpi alerta"><div class="valor">${pendentes}</div><div class="label">Pendentes</div></div>
+      <div class="kpi"><div class="valor">${emExecucao}</div><div class="label">Em Execução</div></div>
+      <div class="kpi recebido"><div class="valor">${concluidas.length}</div><div class="label">OS Finalizadas</div></div>
+      <div class="kpi recebido"><div class="valor">${formatarMoeda(valorRecebido)}</div><div class="label">Valor Recebido</div></div>
+      <div class="kpi receber"><div class="valor">${formatarMoeda(valorAReceber)}</div><div class="label">Valor a Receber</div></div>
+      <div class="kpi"><div class="valor">${clientes.length}</div><div class="label">Clientes Cadastrados</div></div>
+    `;
+
+    const tecnicos = carregarTecnicos();
+    const faturamentoPorTecnico = tecnicos.map(t => {
+      const osTec = os.filter(o => o.tecnico === t.nome && estaPago(o));
+      return { nome: t.nome, total: osTec.reduce((s,o) => s + (o.valor||0), 0), qtd: osTec.length };
+    }).sort((a,b) => b.total - a.total);
+    const maiorValor = Math.max(1, ...faturamentoPorTecnico.map(f => f.total));
+
+    document.getElementById('listaFaturamentoTecnico').innerHTML = faturamentoPorTecnico.length
+      ? faturamentoPorTecnico.map(f => `
+        <div class="top-tec">
+          <div style="display:flex; justify-content:space-between;">
+            <b>${f.nome}</b><span>${formatarMoeda(f.total)} (${f.qtd} OS)</span>
+          </div>
+          <div class="barra"><div class="barra-fill" style="width:${(f.total/maiorValor*100)||0}%"></div></div>
+        </div>`).join('')
+      : '<p style="color:#888">Nenhum dado no período.</p>';
+
+    const ultimas = ordenarPorProximidadeComIndice(os).slice(0, 5);
+    document.getElementById('listaUltimasOS').innerHTML = ultimas.length
+      ? ultimas.map(o => `
+        <div class="card">
+          <div class="card-info">
+            <h3>${o.cliente}</h3>
+            <p>${o.servico || '-'} — ${formatarMoeda(o.valor)}</p>
+            <p>🗓️ ${formatarData(o.dataInicio)} ⏰ ${o.hora || '-'}</p>
+            <p>🧑‍🔧 Técnico: <b>${o.tecnico || '-'}</b></p>
+            ${linhaPagamentoInfo(o)}
+          </div>
+          <div class="card-badges">
+            <span class="status ${o.status}">${statusTexto[o.status]}</span>
+            ${badgePagamento(o)}
+          </div>
+        </div>`).join('')
+      : '<p style="color:#888">Nenhuma OS registrada no período.</p>';
+  }
+
+  /* ===================== OS - VISÃO GESTOR (CRUD completo) ===================== */
+  function renderizarOSGestor() {
+    const status = document.getElementById('filtroStatus').value;
+    const pagamento = document.getElementById('filtroPagamento').value;
+    const busca = document.getElementById('filtroCliente').value.toLowerCase();
+
+    const todas = carregarOS().map((o, i) => ({ ...o, _idx: i }));
+
+    let lista = todas;
+    if (status) lista = lista.filter(o => o.status === status);
+    if (pagamento) lista = lista.filter(o => (pagamento === 'pago' ? estaPago(o) : !estaPago(o)));
+    if (busca) lista = lista.filter(o => (o.cliente||'').toLowerCase().includes(busca));
+    lista = ordenarPorProximidadeComIndice(lista);
+
+    document.getElementById('listaOSGestor').innerHTML = lista.length
+      ? lista.map(o => `
+        <div class="card">
+          <div class="card-info">
+            <h3>${o.cliente}</h3>
+            <p>🔧 ${o.servico || '-'} — ${formatarMoeda(o.valor)}</p>
+            <p>📍 ${o.endereco || '-'}</p>
+            <p>🗓️ ${formatarData(o.dataInicio)} ⏰ ${o.hora || '-'}</p>
+            <p>🧑‍🔧 Técnico: <b>${o.tecnico || '-'}</b></p>
+            ${linhaPagamentoInfo(o)}
+          </div>
+          <div class="card-badges">
+            <span class="status ${o.status}">${statusTexto[o.status]}</span>
+            ${badgePagamento(o)}
+          </div>
+          <div class="card-acoes">
+            <button class="secondary" onclick="editarOSGestor(${o._idx})">✏️ Editar</button>
+            <button class="excluir" onclick="excluirOSGestor(${o._idx})">🗑️ Excluir</button>
+          </div>
+        </div>`).join('')
+      : '<p style="color:#888">Nenhuma OS encontrada com esse filtro.</p>';
+  }
+
+  /* ===== FORMULÁRIO COMPLETO DE CRIAÇÃO/EDIÇÃO DE OS ===== */
+  function preencherSelectClientesOS() {
+    const sel = document.getElementById('osCliente');
+    const clientes = carregarClientes();
+    sel.innerHTML = '<option value="">-- Selecione um cliente --</option>' +
+      clientes.map(c => `<option value="${c.nome}" data-endereco="${c.endereco||''}">${c.nome}</option>`).join('');
+  }
+
+  function preencherEnderecoOS() {
+    const sel = document.getElementById('osCliente');
+    const opt = sel.options[sel.selectedIndex];
+    const endereco = opt ? opt.getAttribute('data-endereco') : '';
+    if (endereco) document.getElementById('osEndereco').value = endereco;
+  }
+
+  function abrirFormOS(index) {
+    preencherSelectClientesOS();
+    preencherSelectTecnicos('osTecnico');
+    document.getElementById('formOSGestor').style.display = 'flex';
+
+    if (index !== undefined) {
+      const o = carregarOS()[index];
+      document.getElementById('osEditIndex').value = index;
+      document.getElementById('osCliente').value = o.cliente || '';
+      document.getElementById('osEndereco').value = o.endereco || '';
+      document.getElementById('osServico').value = o.servico || '';
+      document.getElementById('osValor').value = o.valor || '';
+      document.getElementById('osData').value = o.dataInicio || '';
+      document.getElementById('osHora').value = o.hora || '';
+      document.getElementById('osTecnico').value = o.tecnico || '';
+      document.getElementById('osStatus').value = o.status || 'pendente';
+      document.getElementById('osDataPagamento').value = o.dataPagamento || '';
+      document.getElementById('osFormaPagamento').value = o.formaPagamento || '';
+    } else {
+      document.getElementById('osEditIndex').value = '';
+      ['osCliente','osEndereco','osServico','osValor','osData','osHora','osTecnico','osDataPagamento','osFormaPagamento']
+        .forEach(id => document.getElementById(id).value = '');
+      document.getElementById('osStatus').value = 'pendente';
+    }
+  }
+
+  function fecharFormOS() { document.getElementById('formOSGestor').style.display = 'none'; }
+
+  function salvarOSGestor() {
+    const cliente = document.getElementById('osCliente').value;
+    if (!cliente) { alert('Selecione um cliente!'); return; }
+    const endereco = document.getElementById('osEndereco').value.trim();
+    const servico = document.getElementById('osServico').value.trim();
+    const valor = parseFloat(document.getElementById('osValor').value) || 0;
+    const dataInicio = document.getElementById('osData').value;
+    const hora = document.getElementById('osHora').value;
+    const tecnico = document.getElementById('osTecnico').value;
+    const status = document.getElementById('osStatus').value;
+    const dataPagamento = document.getElementById('osDataPagamento').value;
+    const formaPagamento = document.getElementById('osFormaPagamento').value;
+
+    if (!dataInicio) { alert('Selecione a data do serviço!'); return; }
+
+    const index = document.getElementById('osEditIndex').value;
+    const lista = carregarOS();
+    const dados = { cliente, endereco, servico, valor, dataInicio, hora, tecnico, status, dataPagamento, formaPagamento };
+
+    if (index !== '') lista[index] = dados; else lista.push(dados);
+    salvarOSGlobal(lista);
+    fecharFormOS();
+    renderizarOSGestor();
+  }
+
+  function editarOSGestor(index) { abrirFormOS(index); }
+
+  function excluirOSGestor(index) {
+    if (!confirm('Deseja realmente excluir esta OS?')) return;
+    const lista = carregarOS();
+    lista.splice(index, 1);
+    salvarOSGlobal(lista);
+    const telaAtiva = document.querySelector('.tela.ativa').id;
+    irPara(telaAtiva);
+  }
+
+  /* ===================== CLIENTES CRUD ===================== */
+  function alternarBlocoRecorrencia() {
+    document.getElementById('blocoRecorrenciaGestor').style.display =
+      document.getElementById('gRecorrente').value === 'sim' ? 'block' : 'none';
+  }
+
+  function renderizarClientesGestor() {
+    const lista = carregarClientes();
+    const hoje = new Date().toISOString().split('T')[0];
+    document.getElementById('listaClientesGestor').innerHTML = lista.length
+      ? lista.map((c, i) => {
+        const vencido = c.recorrente && c.dataProximo && c.dataProximo <= hoje;
+        return `
+        <div class="card">
+          <div class="card-info">
+            <h3>${c.nome}</h3>
+            <p>📞 ${c.tel || '-'}</p>
+            <p>📍 ${c.endereco || '-'}</p>
+            <p>🧑‍🔧 Técnico: ${c.tecnico || '-'}</p>
+            <p>🗓️ Serviço realizado: ${formatarData(c.dataRealizado)}</p>
+            ${c.recorrente ? `<p>🔁 Próximo serviço: ${formatarData(c.dataProximo)}</p>` : ''}
+            ${vencido ? '<span class="badge-vencido">⚠️ MANUTENÇÃO VENCIDA</span>' : ''}
+          </div>
+          <div class="card-acoes">
+            <button class="secondary" onclick="abrirFormCliente(${i})">✏️ Editar</button>
+            <button class="excluir" onclick="excluirCliente(${i})">🗑️ Excluir</button>
+            ${vencido ? `<button class="whats" onclick="notificarTecnicoWhatsapp(${i})">📲 Notificar Técnico</button>` : ''}
+          </div>
+        </div>`;
+      }).join('')
+      : '<p style="color:#888">Nenhum cliente cadastrado.</p>';
+  }
+
+  function abrirFormCliente(index) {
+    preencherSelectTecnicos('gTecnicoCliente');
+    const form = document.getElementById('formClienteGestor');
+    form.style.display = 'flex';
+    if (index !== undefined) {
+      const c = carregarClientes()[index];
+      document.getElementById('clienteEditIndex').value = index;
+      document.getElementById('gNomeCliente').value = c.nome;
+      document.getElementById('gTelCliente').value = c.tel;
+      document.getElementById('gEndCliente').value = c.endereco;
+      document.getElementById('gTecnicoCliente').value = c.tecnico || '';
+      document.getElementById('gDataRealizado').value = c.dataRealizado || '';
+      document.getElementById('gRecorrente').value = c.recorrente ? 'sim' : 'nao';
+      document.getElementById('gDataProximo').value = c.dataProximo || '';
+    } else {
+      document.getElementById('clienteEditIndex').value = '';
+      ['gNomeCliente','gTelCliente','gEndCliente','gDataRealizado','gDataProximo'].forEach(id => document.getElementById(id).value = '');
+      document.getElementById('gRecorrente').value = 'nao';
+    }
+    alternarBlocoRecorrencia();
+  }
+  function fecharFormCliente() { document.getElementById('formClienteGestor').style.display = 'none'; }
+
+  function salvarClienteGestor() {
+    const nome = document.getElementById('gNomeCliente').value.trim();
+    if (!nome) { alert('Digite o nome do cliente!'); return; }
+    const tel = document.getElementById('gTelCliente').value.trim().replace(/\D/g,'');
+    const endereco = document.getElementById('gEndCliente').value.trim();
+    const tecnico = document.getElementById('gTecnicoCliente').value;
+    const dataRealizado = document.getElementById('gDataRealizado').value;
+    const recorrente = document.getElementById('gRecorrente').value === 'sim';
+    const dataProximo = document.getElementById('gDataProximo').value;
+    const index = document.getElementById('clienteEditIndex').value;
+
+    const lista = carregarClientes();
+    const dados = { nome, tel, endereco, tecnico, dataRealizado, recorrente, dataProximo };
+    if (index !== '') lista[index] = dados; else lista.push(dados);
+    salvarClientesGlobal(lista);
+    fecharFormCliente();
+    renderizarClientesGestor();
+  }
+
+  function excluirCliente(index) {
+    if (!confirm('Deseja realmente excluir este cliente?')) return;
+    const lista = carregarClientes();
+    lista.splice(index, 1);
+    salvarClientesGlobal(lista);
+    renderizarClientesGestor();
+  }
+
+  function notificarTecnicoWhatsapp(index) {
+    const c = carregarClientes()[index];
+    const t = carregarTecnicos().find(te => te.nome === c.tecnico);
+    if (!t || !t.tel) { alert('Este técnico não possui WhatsApp cadastrado.'); return; }
+    const msg = `🔴 ALERTA - MANUTENÇÃO VENCIDA\nCliente: ${c.nome}\nEndereço: ${c.endereco}\nTelefone do cliente: ${c.tel}\nData prevista do próximo serviço: ${formatarData(c.dataProximo)}\nPor favor, entre em contato com o cliente para agendar a nova limpeza/higienização.`;
+    window.open(`https://wa.me/55${t.tel}?text=${encodeURIComponent(msg)}`, '_blank');
+  }
+
+  /* ===================== TÉCNICOS ===================== */
+  function renderizarTecnicos() {
+    const lista = carregarTecnicos();
+    document.getElementById('listaTecnicos').innerHTML = lista.length ? lista.map((t, i) => `
+      <div class="card">
+        <div class="card-info"><h3>${t.nome}</h3><p>📞 ${t.tel || 'Sem WhatsApp cadastrado'}</p></div>
+        <div class="card-acoes">
+          <button class="secondary" onclick="abrirFormTecnico(${i})">✏️ Editar</button>
+          <button class="excluir" onclick="excluirTecnico(${i})">🗑️ Excluir</button>
+        </div>
+      </div>`).join('') : '<p style="color:#888">Nenhum técnico cadastrado.</p>';
+  }
+  function abrirFormTecnico(index) {
+    document.getElementById('formTecnico').style.display = 'flex';
+    document.getElementById('tecnicoEditIndex').value = index !== undefined ? index : '';
+    if (index !== undefined) {
+      const t = carregarTecnicos()[index];
+      document.getElementById('gNomeTecnico').value = t.nome;
+      document.getElementById('gTelTecnico').value = t.tel;
+    } else {
+      document.getElementById('gNomeTecnico').value = '';
+      document.getElementById('gTelTecnico').value = '';
+    }
+  }
+  function salvarTecnico() {
+    const nome = document.getElementById('gNomeTecnico').value.trim();
+    const tel = document.getElementById('gTelTecnico').value.trim().replace(/\D/g,'');
+    if (!nome) { alert('Digite o nome do técnico!'); return; }
+    const index = document.getElementById('tecnicoEditIndex').value;
+    const lista = carregarTecnicos();
+    if (index !== '') lista[index] = { nome, tel }; else lista.push({ nome, tel });
+    salvarTecnicosGlobal(lista);
+    document.getElementById('formTecnico').style.display = 'none';
+    renderizarTecnicos();
+  }
+  function excluirTecnico(index) {
+    if (!confirm('Deseja realmente excluir este técnico?')) return;
+    const lista = carregarTecnicos();
+    lista.splice(index, 1);
+    salvarTecnicosGlobal(lista);
+    renderizarTecnicos();
+  }
+
+  /* ===================== ANÁLISE POR TÉCNICO (CRUD incluso) ===================== */
+  function renderizarAnaliseTecnico() {
+    if (!document.getElementById('filtroTecnicoAnalise').innerHTML) preencherSelectTecnicos('filtroTecnicoAnalise');
+    const tecnico = document.getElementById('filtroTecnicoAnalise').value;
+    const pagamento = document.getElementById('filtroPagamentoAnalise').value;
+
+    const todas = carregarOS().map((o, i) => ({ ...o, _idx: i }));
+    let lista = todas.filter(o => o.tecnico === tecnico);
+    if (pagamento) lista = lista.filter(o => (pagamento === 'pago' ? estaPago(o) : !estaPago(o)));
+    lista = ordenarPorProximidadeComIndice(lista);
+
+    const concluidas = lista.filter(o => o.status === 'concluida');
+    const pendentes = lista.filter(o => o.status === 'pendente');
+    const execucao = lista.filter(o => o.status === 'execucao');
+    const pagos = lista.filter(o => estaPago(o));
+    const aReceber = lista.filter(o => !estaPago(o));
+    const totalValor = pagos.reduce((s,o) => s + (o.valor||0), 0);
+    const totalAReceber = aReceber.reduce((s,o) => s + (o.valor||0), 0);
+
+    document.getElementById('gridKpiTecnico').innerHTML = `
+      <div class="kpi"><div class="valor">${lista.length}</div><div class="label">Total OS</div></div>
+      <div class="kpi alerta"><div class="valor">${pendentes.length}</div><div class="label">Pendentes</div></div>
+      <div class="kpi"><div class="valor">${execucao.length}</div><div class="label">Em Execução</div></div>
+      <div class="kpi recebido"><div class="valor">${concluidas.length}</div><div class="label">Concluídas</div></div>
+      <div class="kpi recebido"><div class="valor">${formatarMoeda(totalValor)}</div><div class="label">Recebido</div></div>
+      <div class="kpi receber"><div class="valor">${formatarMoeda(totalAReceber)}</div><div class="label">A Receber</div></div>
+    `;
+
+    document.getElementById('listaOSTecnicoAnalise').innerHTML = lista.length
+      ? lista.map(o => `
+        <div class="card">
+          <div class="card-info">
+            <h3>${o.cliente}</h3>
+            <p>🔧 ${o.servico || '-'} — ${formatarMoeda(o.valor)}</p>
+            <p>📍 ${o.endereco || '-'}</p>
+            <p>🗓️ ${formatarData(o.dataInicio)} ⏰ ${o.hora || '-'}</p>
+            ${linhaPagamentoInfo(o)}
+          </div>
+          <div class="card-badges">
+            <span class="status ${o.status}">${statusTexto[o.status]}</span>
+            ${badgePagamento(o)}
+          </div>
+          <div class="card-acoes">
+            <button class="secondary" onclick="editarOSGestor(${o._idx})">✏️ Editar</button>
+            <button class="excluir" onclick="excluirOSGestor(${o._idx})">🗑️ Excluir</button>
+          </div>
+        </div>`).join('')
+      : '<p style="color:#888">Nenhuma OS encontrada para este técnico.</p>';
+  }
+
+  /* ===================== AGENDA GERAL ===================== */
+  function renderizarAgendaGeral() {
+    const hoje = new Date().toISOString().split('T')[0];
+    const lista = ordenarPorProximidadeComIndice(carregarOS().filter(o => o.status !== 'concluida'));
+    document.getElementById('listaAgendaGeral').innerHTML = lista.length
+      ? lista.map(o => {
+        const dias = Math.ceil((new Date(o.dataInicio) - new Date(hoje)) / 86400000);
+        const urgente = dias <= 1;
+        return `<div class="card">
+          <div class="card-info"><h3>${o.cliente}</h3><p>Visita: ${formatarData(o.dataInicio)} ${o.hora||''} — Técnico: ${o.tecnico||'-'}</p></div>
+          <span class="status ${urgente ? 'execucao' : 'pendente'}">${urgente ? 'Urgente' : (dias>=0 ? `Em ${dias} dia(s)` : 'Atrasado')}</span>
+        </div>`;
+      }).join('')
+      : '<p style="color:#888">Nenhuma OS pendente na agenda.</p>';
+  }
+
+  /* ===================== RELATÓRIOS ===================== */
+  function relatorioFiltrado() {
+    const tecnico = document.getElementById('relatTecnico').value;
+    const mes = document.getElementById('relatMes').value;
+    const ano = document.getElementById('relatAno').value;
+    const pagamento = document.getElementById('relatPagamento').value;
+    const formaPag = document.getElementById('relatFormaPagamento').value;
+    let lista = carregarOS();
+    if (tecnico) lista = lista.filter(o => o.tecnico === tecnico);
+    if (pagamento) lista = lista.filter(o => (pagamento === 'pago' ? estaPago(o) : !estaPago(o)));
+    if (formaPag) lista = lista.filter(o => o.formaPagamento === formaPag);
+    lista = filtrarPorMesAno(lista, mes, ano);
+    return ordenarPorProximidadeComIndice(lista);
+  }
+
+  function renderizarRelatorio() {
+    if (!document.getElementById('relatTecnico').innerHTML) preencherSelectTecnicos('relatTecnico', true);
+    if (!document.getElementById('relatAno').innerHTML) preencherAnos('relatAno');
+
+    const lista = relatorioFiltrado();
+    const totalFaturado = lista.filter(o => estaPago(o)).reduce((s,o) => s + (o.valor||0), 0);
+
+    document.getElementById('totalFaturado').innerText = formatarMoeda(totalFaturado);
+    document.getElementById('totalOSGeral').innerText = lista.length;
+    document.getElementById('totalClientesGeral').innerText = carregarClientes().length;
+
+    document.getElementById('listaRelatorioDetalhe').innerHTML = lista.length
+      ? lista.map(o => `
+        <div class="card">
+          <div class="card-info">
+            <h3>${o.cliente}</h3>
+            <p>🔧 ${o.servico||'-'} — ${formatarMoeda(o.valor)}</p>
+            <p>📍 ${o.endereco||'-'}</p>
+            <p>🗓️ ${formatarData(o.dataInicio)} ⏰ ${o.hora||'-'} | 🧑‍🔧 ${o.tecnico||'-'}</p>
+            ${linhaPagamentoInfo(o)}
+          </div>
+          <div class="card-badges">
+            <span class="status ${o.status}">${statusTexto[o.status]}</span>
+            ${badgePagamento(o)}
+          </div>
+        </div>`).join('')
+      : '<p style="color:#888">Nenhuma OS encontrada com esse filtro.</p>';
+  }
+
+  function exportarRelatorioPDF() {
+    const lista = relatorioFiltrado();
+    const tecnico = document.getElementById('relatTecnico').value;
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+
+    doc.setFontSize(14);
+    doc.text('Novo Conforto - Relatório de Ordens de Serviço', 14, 15);
+    doc.setFontSize(10);
+    doc.text(tecnico ? `Técnico: ${tecnico}` : 'Relatório Consolidado (todos os técnicos)', 14, 22);
+    doc.text(`Gerado em: ${new Date().toLocaleString('pt-BR')}`, 14, 27);
+
+    const linhas = lista.map(o => [
+      o.cliente, o.servico||'-', o.endereco||'-', formatarData(o.dataInicio), o.hora||'-',
+      formatarMoeda(o.valor), statusTexto[o.status], o.tecnico||'-',
+      estaPago(o) ? `Pago em ${formatarData(o.dataPagamento)}` : 'Pendente',
+      o.formaPagamento ? (formaPagamentoTexto[o.formaPagamento] || o.formaPagamento) : '-'
+    ]);
+    const totalValor = lista.filter(o => estaPago(o)).reduce((s,o)=>s+(o.valor||0),0);
+
+    doc.autoTable({
+      startY: 32,
+      head: [['Cliente','Serviço','Endereço','Data','Hora','Valor','Status OS','Técnico','Pagamento','Forma']],
+      body: linhas,
+      styles: { fontSize: 7 },
+      headStyles: { fillColor: [11,83,69] }
+    });
+
+    const finalY = doc.lastAutoTable.finalY + 10;
+    doc.setFontSize(11);
+    doc.text(`TOTAL RECEBIDO (pago): ${formatarMoeda(totalValor)}  |  Qtde OS: ${lista.length}`, 14, finalY);
+
+    doc.save(`relatorio_${tecnico || 'consolidado'}.pdf`);
+  }
+
+  function exportarRelatorioCSV() {
+    const lista = relatorioFiltrado();
+    const tecnico = document.getElementById('relatTecnico').value;
+    let csv = 'Cliente;Servico;Endereco;Data;Hora;Valor;StatusOS;Tecnico;StatusPagamento;DataPagamento;FormaPagamento\n';
+    lista.forEach(o => {
+      csv += `${o.cliente};${o.servico||''};${o.endereco||''};${formatarData(o.dataInicio)};${o.hora||''};${(o.valor||0).toFixed(2)};${statusTexto[o.status]};${o.tecnico||''};${estaPago(o)?'Pago':'Pendente'};${o.dataPagamento?formatarData(o.dataPagamento):''};${o.formaPagamento ? (formaPagamentoTexto[o.formaPagamento]||o.formaPagamento) : ''}\n`;
+    });
+    const blob = new Blob(["\uFEFF" + csv], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `relatorio_${tecnico || 'consolidado'}.csv`;
+    link.click();
+  }
+
+  // Inicialização
+  preencherAnos('dashAno');
+  renderizarDashboard();
+</script>
+
+</body>
+</html>
